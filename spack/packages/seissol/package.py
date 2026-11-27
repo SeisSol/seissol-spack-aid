@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 
+import os
 
 from spack_repo.builtin.build_systems.cmake import CMakePackage
 from spack_repo.builtin.build_systems.cuda import CudaPackage
@@ -136,6 +137,12 @@ class Seissol(CMakePackage, CudaPackage, ROCmPackage):
     )
 
     requires("%oneapi", when="sycl_backend=oneapi")
+ 
+    depends_on(
+        "intel-pvc-ocloc@=2.42.6",
+        type="build",
+        when="+intel_gpu intel_gpu_arch=pvc sycl_backend=oneapi",
+    )
 
     depends_on("hipsycl@0.9.3: +cuda", when="+cuda sycl_backend=acpp")
 
@@ -252,12 +259,22 @@ class Seissol(CMakePackage, CudaPackage, ROCmPackage):
         depends_on("py-pspamm", when="gemm_tools_list=PSpaMM")
         depends_on("py-setuptools@:81", type="build", when="@:1.3.1")
 
-        forwarded_variants = ["cuda", "intel_gpu", "rocm"]
+        forwarded_variants = ["cuda", "rocm"]
         for v in forwarded_variants:
             depends_on("py-gemmforge", when=f"+{v}")
             depends_on("py-chainforgecodegen", when=f"+{v}")
 
+        depends_on("py-tensorforge",when="+intel_gpu")
         depends_on("libxsmm@=1.17 +generator", when="gemm_tools_list=LIBXSMM target=x86_64:")
+
+
+    def setup_build_environment(self, env):
+        if self.spec.satisfies("+intel_gpu intel_gpu_arch=pvc sycl_backend=oneapi"):
+            ocloc_dir = self.spec["intel-pvc-ocloc"].prefix
+            ocloc = join_path(ocloc_dir, "ocloc")
+            if not os.path.isfile(ocloc) or not os.access(ocloc, os.X_OK):
+                raise InstallError(f"Missing executable ocloc wrapper at {ocloc}")
+            env.prepend_path("PATH", ocloc_dir)
 
     def cmake_args(self):
         args = [
@@ -314,7 +331,7 @@ class Seissol(CMakePackage, CudaPackage, ROCmPackage):
             if self.spec.satisfies("+intel_gpu"):
                 assert self.spec.variants["intel_gpu_arch"].value != "none"
                 intel_gpu_arch = self.spec.variants["intel_gpu_arch"].value
-                if self.spec.satisfies("@:1.1.3"):
+                if self.spec.satisfies("intel_gpu_arch=pvc sycl_backend=oneapi") or self.spec.satisfies("@:1.1.3"):
                     args.append("-DUSE_GRAPH_CAPTURING=OFF")
                 else:
                     args.append("-DUSE_GRAPH_CAPTURING=ON")
