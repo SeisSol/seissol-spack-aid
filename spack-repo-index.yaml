@@ -1,0 +1,4 @@
+# where `spack repo add https://github.com/SeisSol/seissol-spack-aid.git` finds the recipes
+repo_index:
+  paths:
+  - spack/spack_repo/spack_support

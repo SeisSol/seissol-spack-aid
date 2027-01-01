@@ -1,9 +1,7 @@
 cmake_minimum_required(VERSION 3.5)
-project(seissol-spack-support)
+project(seissol-spack-support NONE)
 
-install(DIRECTORY packages 
-        DESTINATION spack_support)
-
-install(FILES repo.yaml 
-        DESTINATION spack_support)
-
+# afterwards: spack repo add <prefix>/spack_repo/spack_support
+install(DIRECTORY spack_repo
+        DESTINATION .
+        PATTERN "__pycache__" EXCLUDE)
